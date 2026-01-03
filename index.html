@@ -1,0 +1,777 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+  <title>ボタン連打ゲーム</title>
+  <style>
+    :root{
+      --bg:#0f1115; --card:#171a21; --text:#e8e8ea; --muted:#a6a6ad;
+      --accent:#7aa2f7; --danger:#ff6b6b; --ok:#6ee7b7;
+      --shadow: 0 10px 30px rgba(0,0,0,.35);
+      --r: 18px;
+    }
+    *{ box-sizing:border-box; }
+    html, body{ height:100%; }
+    body{
+      margin:0; background:var(--bg); color:var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+      display:flex; justify-content:center;
+    }
+    body.no-scroll{ overflow:hidden; touch-action:none; }
+
+    .wrap{
+      width:min(900px, 100%);
+      padding:16px;
+      display:grid;
+      grid-template-rows:auto 1fr;
+      gap:12px;
+    }
+
+    header{
+      display:flex; align-items:center; justify-content:space-between;
+      gap:12px;
+    }
+    .brand{
+      display:flex; flex-direction:column; gap:4px;
+      line-height:1.1;
+    }
+    .brand h1{ margin:0; font-size:18px; font-weight:800; letter-spacing:.02em; }
+    .brand p{ margin:0; color:var(--muted); font-size:12px; }
+
+    .card{
+      background:var(--card);
+      border:1px solid rgba(255,255,255,.06);
+      border-radius:var(--r);
+      box-shadow:var(--shadow);
+      padding:14px;
+    }
+
+    .row{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+    .grow{ flex:1; }
+
+    input[type="text"]{
+      width:100%;
+      padding:12px 12px;
+      border-radius:14px;
+      border:1px solid rgba(255,255,255,.10);
+      background:rgba(255,255,255,.04);
+      color:var(--text);
+      outline:none;
+      font-size:16px;
+    }
+    input[type="text"]::placeholder{ color:rgba(255,255,255,.35); }
+
+    button{
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+      user-select:none;
+      border:0;
+      border-radius:16px;
+      padding:12px 14px;
+      font-weight:800;
+      font-size:15px;
+      cursor:pointer;
+      background:rgba(255,255,255,.06);
+      color:var(--text);
+      border:1px solid rgba(255,255,255,.10);
+      transition: transform .04s ease;
+    }
+    button:active{ transform: translateY(1px) scale(.99); }
+    button.primary{
+      background: linear-gradient(135deg, rgba(122,162,247,.9), rgba(122,162,247,.55));
+      border:1px solid rgba(122,162,247,.35);
+    }
+    button.danger{
+      background: rgba(255,107,107,.12);
+      border:1px solid rgba(255,107,107,.35);
+      color: #ffd1d1;
+    }
+    button.ghost{ background: transparent; }
+    button:disabled{ opacity:.45; cursor:not-allowed; }
+
+    .grid{
+      display:grid;
+      grid-template-columns: 1.05fr .95fr;
+      gap:12px;
+      align-items:start;
+    }
+    @media (max-width: 860px){
+      .grid{ grid-template-columns: 1fr; }
+    }
+
+    .screen{ display:none; }
+    .screen.active{ display:block; }
+
+    .titleBig{
+      font-size:28px;
+      font-weight:900;
+      margin:0 0 6px 0;
+      letter-spacing:.02em;
+    }
+    .muted{ color:var(--muted); font-size:13px; margin:0; }
+
+    .rankHeader{
+      display:flex; align-items:center; justify-content:space-between; gap:10px;
+      margin-top:6px;
+    }
+    .rankHeader h2{ margin:0; font-size:15px; font-weight:900; }
+
+    .rankList{
+      display:flex;
+      flex-direction:column;
+      gap:8px;
+      max-height: 62vh;
+      overflow:auto;
+      padding-right:4px;
+    }
+    .rankBtn{
+      width:100%;
+      text-align:left;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      padding:12px 12px;
+      border-radius:16px;
+      background: rgba(255,255,255,.05);
+    }
+    .rankLeft{ display:flex; align-items:baseline; gap:10px; min-width:0; }
+    .rankNo{
+      font-variant-numeric: tabular-nums;
+      color:rgba(255,255,255,.75);
+      width:40px;
+      flex:0 0 auto;
+    }
+    .rankName{
+      font-weight:900;
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+      max-width: 260px;
+    }
+    .rankScore{
+      font-variant-numeric: tabular-nums;
+      font-size:16px;
+      font-weight:900;
+      color: rgba(110,231,183,.95);
+      flex:0 0 auto;
+    }
+
+    .hud{
+      display:flex; justify-content:space-between; align-items:center;
+      gap:10px; flex-wrap:wrap;
+      margin-bottom:12px;
+    }
+    .hudItem{
+      background: rgba(255,255,255,.05);
+      border:1px solid rgba(255,255,255,.08);
+      border-radius:16px;
+      padding:10px 12px;
+      display:flex; flex-direction:column; gap:4px;
+      min-width: 140px;
+    }
+    .hudLabel{ font-size:12px; color:var(--muted); }
+    .hudValue{ font-size:18px; font-weight:900; font-variant-numeric: tabular-nums; }
+
+    .tapBtn{
+      width:100%;
+      height: min(52vh, 520px);
+      border-radius: 26px;
+      font-size: 26px;
+      font-weight: 950;
+      letter-spacing:.02em;
+      background: linear-gradient(135deg, rgba(122,162,247,.95), rgba(122,162,247,.45));
+      border:1px solid rgba(122,162,247,.35);
+      box-shadow: 0 18px 60px rgba(122,162,247,.18);
+    }
+    .tapBtn:active{ transform: scale(.995); filter: brightness(1.02); }
+
+    .modalBack{
+      position:fixed; inset:0;
+      background: rgba(0,0,0,.55);
+      display:none;
+      align-items:flex-end;
+      justify-content:center;
+      padding:16px;
+      z-index:50;
+    }
+    .modalBack.show{ display:flex; }
+    .modal{
+      width:min(560px, 100%);
+      background: var(--card);
+      border:1px solid rgba(255,255,255,.08);
+      border-radius: 22px;
+      box-shadow: var(--shadow);
+      padding:14px;
+    }
+    .modal h3{ margin:0 0 8px 0; font-size:16px; font-weight:950; }
+    .kv{
+      display:grid;
+      grid-template-columns: 90px 1fr;
+      gap:8px 10px;
+      font-size:14px;
+      margin-top:10px;
+    }
+    .k{ color:var(--muted); }
+    .err{
+      color:#ffd1d1;
+      background: rgba(255,107,107,.12);
+      border:1px solid rgba(255,107,107,.25);
+      padding:10px 12px;
+      border-radius:14px;
+      font-size:13px;
+      display:none;
+      word-break: break-word;
+    }
+    .ok{
+      color:#d8fff1;
+      background: rgba(110,231,183,.10);
+      border:1px solid rgba(110,231,183,.22);
+      padding:10px 12px;
+      border-radius:14px;
+      font-size:13px;
+      display:none;
+    }
+    .tiny{ font-size:12px; color:var(--muted); }
+    .sep{ height:1px; background:rgba(255,255,255,.06); margin:10px 0; }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <h1>ボタン連打ゲーム</h1>
+        <p>8秒でどれだけ押せるか勝負！ランキングは端末共通（Firestore）</p>
+      </div>
+      <div class="row">
+        <button id="btnToTitle" class="ghost" style="display:none;">タイトルへ</button>
+      </div>
+    </header>
+
+    <!-- TITLE -->
+    <section id="screenTitle" class="screen active">
+      <div class="grid">
+        <div class="card">
+          <h2 class="titleBig">スタート</h2>
+          <p class="muted">名前は必須。入力してから開始！</p>
+
+          <div style="height:10px;"></div>
+
+          <label class="tiny" for="nameInput">プレイヤー名（1文字以上）</label>
+          <input id="nameInput" type="text" placeholder="例：HIROMA" autocomplete="off" maxlength="12" />
+
+          <div style="height:10px;"></div>
+
+          <div class="row">
+            <button id="startBtn" class="primary" disabled>ゲーム開始（8秒）</button>
+            <button id="refreshRankBtn">ランキング更新</button>
+          </div>
+
+          <div style="height:12px;"></div>
+
+          <div id="titleErr" class="err"></div>
+          <div id="titleOk" class="ok"></div>
+
+          <div class="sep"></div>
+
+          <p class="tiny">
+            ※ランキングが更新されない時は、右側の「失敗: ...」のメッセージがヒントになる。
+          </p>
+        </div>
+
+        <div class="card">
+          <div class="rankHeader">
+            <h2>ランキング Top 20</h2>
+            <span class="tiny" id="rankStatus">読み込み中…</span>
+          </div>
+          <div>
+            <div id="rankList" class="rankList"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- GAME -->
+    <section id="screenGame" class="screen">
+      <div class="card">
+        <div class="hud">
+          <div class="hudItem">
+            <div class="hudLabel">残り時間</div>
+            <div class="hudValue"><span id="timeLeft">8.00</span> s</div>
+          </div>
+          <div class="hudItem">
+            <div class="hudLabel">スコア</div>
+            <div class="hudValue" id="scoreNow">0</div>
+          </div>
+          <div class="hudItem">
+            <div class="hudLabel">プレイヤー</div>
+            <div class="hudValue" id="playerNameHud">-</div>
+          </div>
+        </div>
+
+        <button id="tapBtn" class="tapBtn">連打！</button>
+
+        <div style="height:12px;"></div>
+
+        <div class="row">
+          <button id="cancelBtn" class="danger">中断してタイトルへ</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- RESULT -->
+    <section id="screenResult" class="screen">
+      <div class="grid">
+        <div class="card">
+          <h2 class="titleBig">結果</h2>
+          <p class="muted">あなたのスコア</p>
+
+          <div style="height:10px;"></div>
+
+          <div class="hud">
+            <div class="hudItem grow">
+              <div class="hudLabel">スコア</div>
+              <div class="hudValue" id="finalScore">0</div>
+            </div>
+          </div>
+
+          <div class="row">
+            <button id="submitBtn" class="primary">スコア送信</button>
+            <button id="retryBtn">もう一回</button>
+          </div>
+
+          <div style="height:12px;"></div>
+
+          <div id="resultErr" class="err"></div>
+          <div id="resultOk" class="ok"></div>
+        </div>
+
+        <div class="card">
+          <div class="rankHeader">
+            <h2>ランキング Top 20</h2>
+            <span class="tiny" id="rankStatus2">-</span>
+          </div>
+          <div id="rankList2" class="rankList"></div>
+          <div style="height:10px;"></div>
+          <div class="row">
+            <button id="refreshRankBtn2">ランキング更新</button>
+            <button id="toTitleBtn2" class="ghost">タイトルへ</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Modal -->
+  <div id="modalBack" class="modalBack" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="row" style="justify-content:space-between;">
+        <h3 id="modalTitle">詳細</h3>
+        <button id="modalClose" class="ghost">閉じる</button>
+      </div>
+      <div class="kv">
+        <div class="k">順位</div><div id="mRank">-</div>
+        <div class="k">名前</div><div id="mName">-</div>
+        <div class="k">スコア</div><div id="mScore">-</div>
+        <div class="k">日時</div><div id="mTime">-</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase (Modular) -->
+  <script type="module">
+    /**********************
+     * 0) Firebase設定
+     **********************/
+    const firebaseConfig = {
+      apiKey: "AIzaSyBq9gD_SWZRYJLRo2CPCQm2UDmRbQL1qjQ",
+      authDomain: "renda-71ea2.firebaseapp.com",
+      projectId: "renda-71ea2",
+      storageBucket: "renda-71ea2.firebasestorage.app",
+      messagingSenderId: "468405781926",
+      appId: "1:468405781926:web:9df21ed64fcc45fa4e3b67",
+      measurementId: "G-C3HK3X1XT4"
+    };
+
+    /**********************
+     * 1) Imports
+     * - getDocsFromServer: キャッシュ回避（必ず最新）
+     **********************/
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getFirestore, collection, addDoc,
+      getDocsFromServer, query, orderBy, limit,
+      Timestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    /**********************
+     * 2) Firebase init
+     **********************/
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    /**********************
+     * 3) DOM
+     **********************/
+    const $ = (id) => document.getElementById(id);
+
+    const screenTitle  = $("screenTitle");
+    const screenGame   = $("screenGame");
+    const screenResult = $("screenResult");
+
+    const btnToTitle = $("btnToTitle");
+
+    const nameInput = $("nameInput");
+    const startBtn = $("startBtn");
+    const refreshRankBtn = $("refreshRankBtn");
+    const titleErr = $("titleErr");
+    const titleOk  = $("titleOk");
+
+    const rankStatus  = $("rankStatus");
+    const rankList    = $("rankList");
+    const rankStatus2 = $("rankStatus2");
+    const rankList2   = $("rankList2");
+    const refreshRankBtn2 = $("refreshRankBtn2");
+    const toTitleBtn2 = $("toTitleBtn2");
+
+    const timeLeftEl = $("timeLeft");
+    const scoreNowEl = $("scoreNow");
+    const playerNameHud = $("playerNameHud");
+    const tapBtn = $("tapBtn");
+    const cancelBtn = $("cancelBtn");
+
+    const finalScoreEl = $("finalScore");
+    const submitBtn = $("submitBtn");
+    const retryBtn  = $("retryBtn");
+    const resultErr = $("resultErr");
+    const resultOk  = $("resultOk");
+
+    const modalBack = $("modalBack");
+    const modalClose = $("modalClose");
+    const mRank = $("mRank");
+    const mName = $("mName");
+    const mScore = $("mScore");
+    const mTime = $("mTime");
+    const modalTitle = $("modalTitle");
+
+    /**********************
+     * 4) State
+     **********************/
+    const GAME_SECONDS = 8.0;
+    let playing = false;
+    let score = 0;
+    let startTime = 0;
+
+    const LS_NAME_KEY = "bm_name";
+    const LS_CLIENT_KEY = "bm_clientId";
+
+    function getClientId(){
+      let id = localStorage.getItem(LS_CLIENT_KEY);
+      if(!id){
+        id = crypto.randomUUID ? crypto.randomUUID() : ("id_" + Math.random().toString(16).slice(2) + Date.now());
+        localStorage.setItem(LS_CLIENT_KEY, id);
+      }
+      return id;
+    }
+
+    function showMsg(el, text){
+      el.textContent = text;
+      el.style.display = text ? "block" : "none";
+    }
+    function clearTitleMsgs(){
+      showMsg(titleErr, "");
+      showMsg(titleOk, "");
+    }
+    function clearResultMsgs(){
+      showMsg(resultErr, "");
+      showMsg(resultOk, "");
+    }
+
+    function sanitizeName(raw){
+      return (raw ?? "").trim();
+    }
+
+    /**********************
+     * 5) Screen switch
+     **********************/
+    function setScreen(which){
+      screenTitle.classList.toggle("active", which === "title");
+      screenGame.classList.toggle("active", which === "game");
+      screenResult.classList.toggle("active", which === "result");
+
+      btnToTitle.style.display = (which !== "title") ? "inline-flex" : "none";
+
+      if(which === "game"){
+        document.body.classList.add("no-scroll");
+      }else{
+        document.body.classList.remove("no-scroll");
+      }
+    }
+
+    btnToTitle.addEventListener("click", () => {
+      stopGame();
+      setScreen("title");
+    });
+
+    toTitleBtn2.addEventListener("click", () => {
+      setScreen("title");
+    });
+
+    /**********************
+     * 6) Ranking (Firestore)
+     * - 複合orderByを避ける（インデックス不要になりやすい）
+     * - getDocsFromServerで必ず最新を取る
+     **********************/
+    const scoresCol = collection(db, "scores");
+
+    function fmtTime(ts){
+      try{
+        if(!ts) return "-";
+        const d = ts.toDate ? ts.toDate() : (ts instanceof Date ? ts : new Date(ts));
+        return d.toLocaleString("ja-JP");
+      }catch{
+        return "-";
+      }
+    }
+
+    function renderRanking(list, targetEl, statusEl){
+      targetEl.innerHTML = "";
+      if(!list.length){
+        targetEl.innerHTML = `<div class="tiny" style="color:var(--muted); padding:6px;">まだデータがない</div>`;
+        if(statusEl) statusEl.textContent = "空";
+        return;
+      }
+      list.forEach((item, i) => {
+        const btn = document.createElement("button");
+        btn.className = "rankBtn";
+        btn.type = "button";
+
+        const left = document.createElement("div");
+        left.className = "rankLeft";
+
+        const no = document.createElement("div");
+        no.className = "rankNo";
+        no.textContent = `#${i+1}`;
+
+        const nm = document.createElement("div");
+        nm.className = "rankName";
+        nm.textContent = item.name || "-";
+
+        const sc = document.createElement("div");
+        sc.className = "rankScore";
+        sc.textContent = String(item.score ?? 0);
+
+        left.appendChild(no);
+        left.appendChild(nm);
+
+        btn.appendChild(left);
+        btn.appendChild(sc);
+
+        btn.addEventListener("click", () => {
+          modalTitle.textContent = `#${i+1} の詳細`;
+          mRank.textContent = `#${i+1}`;
+          mName.textContent = item.name || "-";
+          mScore.textContent = String(item.score ?? 0);
+          mTime.textContent = fmtTime(item.createdAt);
+          modalBack.classList.add("show");
+        });
+
+        targetEl.appendChild(btn);
+      });
+      if(statusEl) statusEl.textContent = "更新済み";
+    }
+
+    async function fetchTop20(){
+      // 1) scoreだけで降順取得（複合インデックス回避）
+      // 2) 多めに取って、同点はcreatedAtでJSソートして上位20にする
+      const q = query(scoresCol, orderBy("score", "desc"), limit(80));
+      const snap = await getDocsFromServer(q);
+
+      const out = [];
+      snap.forEach(doc => {
+        const d = doc.data();
+        out.push({
+          name: d.name,
+          score: d.score,
+          createdAt: d.createdAt
+        });
+      });
+
+      out.sort((a,b) => {
+        const s = (b.score ?? 0) - (a.score ?? 0);
+        if(s !== 0) return s;
+        const ta = a.createdAt?.toMillis ? a.createdAt.toMillis() : 0;
+        const tb = b.createdAt?.toMillis ? b.createdAt.toMillis() : 0;
+        return ta - tb; // 同点は早い方が上
+      });
+
+      return out.slice(0, 20);
+    }
+
+    async function refreshRankingUI(){
+      rankStatus.textContent = "読み込み中…";
+      rankStatus2.textContent = "読み込み中…";
+      try{
+        const list = await fetchTop20();
+        renderRanking(list, rankList, rankStatus);
+        renderRanking(list, rankList2, rankStatus2);
+      }catch(e){
+        console.error(e);
+        const msg = `失敗: ${e?.code ?? "no-code"} / ${e?.message ?? "no-message"}`;
+        rankStatus.textContent = msg;
+        rankStatus2.textContent = msg;
+      }
+    }
+
+    refreshRankBtn.addEventListener("click", refreshRankingUI);
+    refreshRankBtn2.addEventListener("click", refreshRankingUI);
+
+    /**********************
+     * 7) Modal
+     **********************/
+    modalClose.addEventListener("click", () => modalBack.classList.remove("show"));
+    modalBack.addEventListener("click", (e) => {
+      if(e.target === modalBack) modalBack.classList.remove("show");
+    });
+
+    /**********************
+     * 8) Title -> Game
+     **********************/
+    function validateNameUI(){
+      const name = sanitizeName(nameInput.value);
+      startBtn.disabled = (name.length < 1);
+      localStorage.setItem(LS_NAME_KEY, nameInput.value);
+    }
+
+    nameInput.addEventListener("input", () => {
+      clearTitleMsgs();
+      validateNameUI();
+    });
+
+    startBtn.addEventListener("click", () => {
+      clearTitleMsgs();
+      const name = sanitizeName(nameInput.value);
+      if(name.length < 1){
+        showMsg(titleErr, "名前を入力して！");
+        return;
+      }
+      startGame(name);
+    });
+
+    /**********************
+     * 9) Game logic
+     **********************/
+    function startGame(playerName){
+      playing = true;
+      score = 0;
+      scoreNowEl.textContent = "0";
+      playerNameHud.textContent = playerName;
+      timeLeftEl.textContent = GAME_SECONDS.toFixed(2);
+
+      setScreen("game");
+      startTime = performance.now();
+
+      tapBtn.focus();
+      requestAnimationFrame(tick);
+    }
+
+    function stopGame(){
+      playing = false;
+    }
+
+    function tick(now){
+      if(!playing) return;
+
+      const elapsed = (now - startTime) / 1000;
+      const left = Math.max(0, GAME_SECONDS - elapsed);
+      timeLeftEl.textContent = left.toFixed(2);
+
+      if(left <= 0){
+        endGame();
+        return;
+      }
+      requestAnimationFrame(tick);
+    }
+
+    function endGame(){
+      playing = false;
+      finalScoreEl.textContent = String(score);
+      clearResultMsgs();
+      setScreen("result");
+      refreshRankingUI();
+    }
+
+    function addScore(){
+      score++;
+      scoreNowEl.textContent = String(score);
+    }
+
+    tapBtn.addEventListener("pointerdown", (e) => {
+      if(!playing) return;
+      e.preventDefault();
+      addScore();
+    }, { passive: false });
+
+    cancelBtn.addEventListener("click", () => {
+      stopGame();
+      setScreen("title");
+    });
+
+    /**********************
+     * 10) Result actions (submit/retry)
+     **********************/
+    retryBtn.addEventListener("click", () => {
+      const name = sanitizeName(nameInput.value);
+      if(name.length < 1){
+        setScreen("title");
+        showMsg(titleErr, "名前が空になってる。入力してから開始して！");
+        return;
+      }
+      startGame(name);
+    });
+
+    submitBtn.addEventListener("click", async () => {
+      clearResultMsgs();
+
+      const name = sanitizeName(nameInput.value);
+      if(name.length < 1){
+        showMsg(resultErr, "名前が空になってる。タイトルで入力して！");
+        return;
+      }
+
+      const createdAt = Timestamp.fromMillis(Date.now() - 2000);
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = "送信中…";
+      try{
+        await addDoc(scoresCol, {
+          name,
+          score,
+          createdAt,
+          clientId: getClientId()
+        });
+        showMsg(resultOk, "送信OK！ランキングを更新した");
+        await refreshRankingUI();
+      }catch(e){
+        console.error(e);
+        showMsg(resultErr, `送信失敗: ${e?.code ?? "no-code"} / ${e?.message ?? "no-message"}`);
+      }finally{
+        submitBtn.disabled = false;
+        submitBtn.textContent = "スコア送信";
+      }
+    });
+
+    /**********************
+     * 11) Init
+     **********************/
+    const savedName = localStorage.getItem(LS_NAME_KEY);
+    if(savedName != null) nameInput.value = savedName;
+    validateNameUI();
+
+    refreshRankingUI();
+    getClientId();
+  </script>
+</body>
+</html>
